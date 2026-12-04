@@ -49,18 +49,27 @@ async function labelsFor(name, ids) {
   const out = new Map();
   for (let i = 0; i < unique.length; i += 300) {
     const values = unique.slice(i, i + 300).map((v) => `wd:${v}`).join(' ');
-    const rows = await sparql(`${name}-${i / 300}`, `SELECT ?v ?vl WHERE { VALUES ?v { ${values} } ?v rdfs:label ?vl. ${EN('?vl')} }`);
+    const rows = await sparql(`${name}-${i / 300}`, `SELECT ?v ?vl WHERE { VALUES ?v { ${values} } ${LABEL('?v', '?vl')} }`);
     for (const r of rows) out.set(r.v, r.vl);
   }
   return out;
 }
 
 const GAME = `?g wdt:P31 wd:Q7889; wikibase:sitelinks ?s. FILTER(?s >= ${MIN_GAME_SITELINKS})`;
-const EN = (v) => `FILTER(LANG(${v}) = "en")`;
+// Wikidata stores names that are the same in every language ("PlayStation 2") under "mul" instead of "en",
+// so take the English label if there is one, else the "mul" one.
+const LABEL = (item, v) => `
+  OPTIONAL { ${item} rdfs:label ${v}En. FILTER(LANG(${v}En) = "en") }
+  OPTIONAL { ${item} rdfs:label ${v}Mul. FILTER(LANG(${v}Mul) = "mul") }
+  BIND(COALESCE(${v}En, ${v}Mul) AS ${v}) FILTER(BOUND(${v}))`;
+const EN = (v) => `FILTER(LANG(${v}) IN ("en", "mul"))`; // for aliases, where several rows per item are fine
 
 async function fetchAll() {
   console.log('Fetching from Wikidata (cached after the first run)...');
-  const games = await sparql('games', `SELECT ?g ?l ?s WHERE { ${GAME} ?g rdfs:label ?l. ${EN('?l')} }`);
+  // Ids first, names in batches: asking for names in the same query times out.
+  const gameIds = await sparql('game-ids', `SELECT ?g ?s WHERE { ${GAME} }`);
+  const gameNames = await labelsFor('game-labels', gameIds.map((r) => r.g));
+  const games = gameIds.filter((r) => gameNames.has(r.g)).map((r) => ({ ...r, l: gameNames.get(r.g) }));
   const aliases = await sparql('game-aliases', `SELECT ?g ?a WHERE { ${GAME} ?g skos:altLabel ?a. ${EN('?a')} }`);
   const dates = await sparql('game-dates', `SELECT ?g ?d WHERE { ${GAME} ?g wdt:P577 ?d. }`);
   const props = {};
@@ -70,10 +79,11 @@ async function fetchAll() {
     const label = await labelsFor(`game-${key}-labels`, pairs.map((r) => r.v));
     props[key] = pairs.map((r) => ({ ...r, vl: label.get(r.v) }));
   }
-  const chars = await sparql('characters', `SELECT ?c ?l ?s ?f ?fl WHERE {
-    ?c wdt:P31 wd:Q1569167; wikibase:sitelinks ?s; rdfs:label ?l. ${EN('?l')}
-    { ?c wdt:P8345 ?f } UNION { ?c wdt:P1441 ?f }
-    ?f rdfs:label ?fl. ${EN('?fl')} }`);
+  const charPairs = await sparql('character-pairs', `SELECT ?c ?s ?f WHERE {
+    ?c wdt:P31 wd:Q1569167; wikibase:sitelinks ?s. { ?c wdt:P8345 ?f } UNION { ?c wdt:P1441 ?f } }`);
+  const charNames = await labelsFor('character-labels', charPairs.flatMap((r) => [r.c, r.f]));
+  const chars = charPairs.filter((r) => charNames.has(r.c))
+    .map((r) => ({ ...r, l: charNames.get(r.c), fl: charNames.get(r.f) }));
   const charAliases = await sparql('character-aliases', `SELECT ?c ?a WHERE { ?c wdt:P31 wd:Q1569167; skos:altLabel ?a. ${EN('?a')} }`);
   return { games, aliases, dates, props, chars, charAliases };
 }
@@ -85,6 +95,8 @@ const decade = (y) => Math.floor(y / 10) * 10;
 const cleanPlatform = (l) => (/^arcade/i.test(l) ? 'arcade' : l);
 // "playable on", not "released on": Wikidata platforms include ports and re-releases (Virtual Console, mobile ports).
 const playOn = (p) => (p === 'arcade' ? 'in arcades' : `on ${p}`);
+// Platforms a casual player knows. Others (MSX, FM Towns, ZX Spectrum...) still appear in facts, never in prompts.
+const MAINSTREAM = /^(Microsoft Windows|macOS|Android|iOS|arcade|PlayStation( [1-5]| Portable| Vita)?|Xbox( 360| One| Series X and Series S)?|Nintendo (Entertainment System|64|GameCube|Switch( 2)?|DS|3DS)|Super Nintendo Entertainment System|Wii( U)?|Game Boy( Color| Advance)?|Sega Genesis|Mega Drive|Dreamcast)$/;
 
 function build(data) {
   // Game records
@@ -99,7 +111,7 @@ function build(data) {
     if (r.vl) r.vl = cleanPlatform(r.vl);
     if (/personal computer|operating system|series$/i.test(r.vl ?? '')) r.vl = undefined; // too vague to be a prompt
   }
-  for (const r of data.props.platform) game.get(r.g)?.platforms.push(r.vl);
+  for (const r of data.props.platform) if (r.vl) game.get(r.g)?.platforms.push(r.vl); // no ", , Wii U" in facts
 
   // Keyed by normalized text, so "COGNOSPHERE" and "Cognosphere" become one prompt.
   const groups = new Map(); // key -> { template, text, kind, members: Set(qid) }
@@ -119,18 +131,14 @@ function build(data) {
     if (y) add('publisher-decade', `Name a game published by ${r.vl} in the ${decade(y)}s`, r.g);
   }
   const platformsOf = new Map();
-  for (const r of data.props.platform) if (valid(r.vl, r.v)) (platformsOf.get(r.g) ?? platformsOf.set(r.g, []).get(r.g)).push(r.vl);
+  for (const r of data.props.platform) if (MAINSTREAM.test(r.vl ?? '')) (platformsOf.get(r.g) ?? platformsOf.set(r.g, []).get(r.g)).push(r.vl);
   for (const r of data.props.series) {
     if (!valid(r.vl, r.v)) continue;
     const s = r.vl.replace(/\s+(video game\s+)?series$/i, '').replace(/^the\s+/i, ''); // not "the The Witcher series"
     add('series', `Name a game in the ${s} series`, r.g);
   }
-  for (const r of data.props.platform) {
-    if (!valid(r.vl, r.v)) continue;
-    add('platform', `Name a game you can play ${playOn(r.vl)}`, r.g);
-    const y = game.get(r.g)?.year;
-    if (y) add('platform-year', `Name a game from ${y} that you can play ${playOn(r.vl)}`, r.g);
-  }
+  // No platform + year prompts: knowing which year a game came out on which platform is expert trivia.
+  for (const r of data.props.platform) if (MAINSTREAM.test(r.vl ?? '')) add('platform', `Name a game you can play ${playOn(r.vl)}`, r.g);
   for (const r of data.props.genre) {
     if (!valid(r.vl, r.v) || /\bwith\b|based on|^video game|LGBT/i.test(r.vl)) continue; // tags, not genres
     if (/erotic|eroge|bish[oō]jo|hentai|adult|pornographic|nukige/i.test(r.vl)) continue; // general audience
@@ -138,7 +146,7 @@ function build(data) {
     if (/^(video )?game$/i.test(gname)) continue;
     add('genre', `Name ${article(gname)} ${gname}`, r.g);
     const y = game.get(r.g)?.year;
-    if (y) add('genre-decade', `Name ${article(gname)} ${gname} from the ${decade(y)}s`, r.g);
+    if (y >= 1980) add('genre-decade', `Name ${article(gname)} ${gname} from the ${decade(y)}s`, r.g);
     for (const plat of platformsOf.get(r.g) ?? []) add('genre-platform', `Name ${article(gname)} ${gname} you can play ${playOn(plat)}`, r.g);
   }
   for (const [qid, g] of game) if (g.year >= 1975 && g.year <= 2025) add('year', `Name a video game first released in ${g.year}`, qid);
@@ -157,11 +165,11 @@ function build(data) {
   const prompts = [];
   const rules = {
     // template: [min answers, min sitelinks of the best-known answer, min sitelinks of the 5th-best answer]
-    // The last one is the main quality bar: a typical player should be able to think of several answers.
+    // The last one is the main quality bar: a casual player should be able to think of several answers.
     // Series skip it: fans can name all four Sly Cooper games even if Wikipedia barely covers them.
-    developer: [6, 15, 6], publisher: [6, 15, 6], 'publisher-decade': [8, 20, 8], series: [5, 15, 0],
-    platform: [15, 25, 12], 'platform-year': [8, 18, 9], genre: [12, 25, 10], 'genre-decade': [8, 18, 9],
-    'genre-platform': [8, 18, 9], year: [20, 30, 15], character: [10, 8, 6],
+    developer: [6, 30, 15], publisher: [6, 30, 15], 'publisher-decade': [8, 30, 15], series: [5, 25, 0],
+    platform: [15, 30, 15], genre: [12, 30, 15], 'genre-decade': [8, 30, 15],
+    'genre-platform': [8, 30, 15], year: [20, 30, 20], character: [10, 15, 8],
   };
   for (const grp of groups.values()) {
     const src = grp.kind === 'character' ? chr : game;
@@ -213,7 +221,7 @@ function toAnswers(items, isGame) {
     if (existing) { existing.weight += it.sitelinks ** SEED_POWER; continue; } // e.g. two games both called "Doom"
     const a = { name: it.name, aliases: [], weight: it.sitelinks ** SEED_POWER };
     if (isGame && it.year) {
-      const plats = it.platforms.slice(0, 3).join(', ');
+      const plats = [...new Set(it.platforms)].sort((x, y) => MAINSTREAM.test(y) - MAINSTREAM.test(x)).slice(0, 3).join(', ');
       a.fact = plats ? `${it.name} came out in ${it.year} on ${plats}.` : `${it.name} first came out in ${it.year}.`;
     }
     byKey.set(key, a);

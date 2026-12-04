@@ -4,51 +4,85 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Rare Drop: daily gaming trivia</title>
+  <meta name="description" content="Daily gaming trivia where the rarest correct answer wins.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&display=swap">
   <link rel="stylesheet" href="style.css">
   <script type="module" src="js/app.js"></script>
 </head>
 <body>
   <main>
-    <header>
-      <h1>Rare Drop <span id="day"></span></h1>
-      <p class="tagline">Give a right answer nobody else thought of.</p>
+    <header class="top">
+      <div class="logo"><span class="gem" aria-hidden="true"></span>Rare Drop</div>
+      <span id="day" class="pill"></span>
     </header>
 
-    <section id="intro" hidden>
+    <ol id="slots" class="slots" aria-hidden="true"></ol>
+
+    <section id="intro" class="card" hidden>
+      <h1>Today's run</h1>
       <p id="rules"></p>
-      <button id="start" type="button">Start today's run</button>
+      <ul class="legend" aria-label="Rarity tiers, most common first">
+        <li data-tier="common">Common</li>
+        <li data-tier="uncommon">Uncommon</li>
+        <li data-tier="rare">Rare</li>
+        <li data-tier="epic">Epic</li>
+        <li data-tier="legendary">Legendary</li>
+      </ul>
+      <button id="start" class="btn big" type="button">Start</button>
     </section>
 
-    <section id="play" hidden>
-      <div class="row spread">
+    <section id="play" class="card" hidden>
+      <div class="play-top">
         <p id="progress" class="muted"></p>
-        <p id="timer" aria-label="Seconds left"></p>
+        <div class="timer" role="timer" aria-label="Seconds left">
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <circle class="track" cx="24" cy="24" r="20"></circle>
+            <circle id="ring" class="ring" cx="24" cy="24" r="20"></circle>
+          </svg>
+          <span id="timer"></span>
+        </div>
       </div>
       <form id="form" autocomplete="off">
         <label for="guess" id="question"></label>
         <div class="row">
-          <input id="guess" type="text" maxlength="80" required autocapitalize="off" spellcheck="false">
-          <button type="submit">Lock in</button>
+          <input id="guess" type="text" maxlength="80" required autocapitalize="off" spellcheck="false" placeholder="Type an answer">
+          <button class="btn" type="submit">Lock in</button>
         </div>
-        <p id="nope" class="nope" aria-live="assertive"></p>
+        <p id="nope" class="nope" aria-live="polite"></p>
       </form>
     </section>
 
-    <section id="feedback" aria-live="polite" hidden>
-      <p id="verdict"></p>
-      <p id="corrected" class="muted"></p>
-      <p id="fact" class="fact"></p>
-      <p id="rare" class="muted"></p>
-      <button id="next" type="button">Next</button>
+    <section id="feedback" class="card reveal" hidden>
+      <div class="stage" aria-hidden="true">
+        <div class="beam"></div>
+        <div id="sparks" class="sparks"></div>
+        <div class="chest">
+          <div class="lid"></div>
+          <div class="base"><div class="lock"></div></div>
+        </div>
+        <div class="shadow"></div>
+      </div>
+      <div class="item" aria-live="polite">
+        <p id="tier-name" class="tier-name"></p>
+        <p id="item-name" class="item-name"></p>
+        <p id="item-stats" class="item-stats"></p>
+      </div>
+      <div class="after">
+        <p id="fact" class="fact"></p>
+        <p id="rare" class="muted small"></p>
+        <button id="next" class="btn" type="button">Next</button>
+      </div>
     </section>
 
-    <section id="summary" hidden>
+    <section id="summary" class="card" hidden>
       <h2>Today's loot</h2>
-      <ol id="results"></ol>
-      <p id="total"></p>
+      <ol id="results" class="inventory"></ol>
+      <p class="total"><span id="total">0</span> pts</p>
       <pre id="share"></pre>
-      <button id="copy" type="button">Copy result</button>
-      <p class="muted">New prompts every day at midnight UTC.</p>
+      <button id="copy" class="btn" type="button">Copy result</button>
+      <p id="countdown" class="muted small"></p>
     </section>
 
     <p id="error" role="alert" hidden></p>

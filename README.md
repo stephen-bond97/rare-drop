@@ -5,8 +5,11 @@ Seven prompts a day, 30 seconds each, like *"Name a game developed by FromSoftwa
 Say Dark Souls and you get a Common drop. Dig deeper for Epic and Legendary ones.
 
 - Wrong answers cost nothing: keep typing until the clock runs out.
-- Close misspellings are autocorrected ("whither skeleton" counts as Wither Skeleton, and you're told it was corrected).
-- After each answer you see a fun fact and the rarest answers you could have given.
+- Close misspellings get a suggestion ("whither skeleton" → "Did you mean Wither Skeleton?"); press Lock in to accept it.
+- Every correct answer opens a loot chest in its rarity colour, with a fun fact and the rarest answers you could have given.
+
+**Practice mode:** add `?practice` to the address to replay today without sending votes or saving your result,
+or `?practice&day=40` to preview any day.
 
 ## Play locally
 

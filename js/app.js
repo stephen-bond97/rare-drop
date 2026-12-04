@@ -24,7 +24,7 @@ try {
   prompts = prepare(await res.json());
   counts = await getCounts(day).catch((e) => { console.warn(e); return {}; }); // still playable on seeds alone
   results = JSON.parse(localStorage.getItem(saveKey) ?? '[]');
-  $('day').textContent = practice ? `#${day} · practice` : `Day ${day}`;
+  $('day').textContent = practice ? `Day ${day} (practice)` : `Day ${day}`;
   $('rules').textContent = `${prompts.length} prompts, ${TIME_LIMIT_MS / 1000} seconds each. Name a right answer nobody else thinks of: the rarer it is, the better the drop. Wrong guesses cost nothing, so keep trying until the clock runs out.`;
   renderSlots();
   if (results.length >= prompts.length) showSummary();
@@ -138,7 +138,7 @@ function showFeedback(r, p) {
   $('item-name').textContent = r.ok ? r.name : 'The chest stayed locked';
   if (r.ok) {
     const pts = document.createElement('strong');
-    $('item-stats').replaceChildren(`${formatPct(r.pct)} of players said it · `, pts, ' pts');
+    $('item-stats').replaceChildren(pts, ` pts, said by ${formatPct(r.pct)} of players`);
     countUp(pts, r.pts, 1100, '+');
   } else {
     $('item-stats').textContent = '0 pts';
@@ -187,9 +187,10 @@ function showSummary() {
   $('results').replaceChildren(...results.map((r, i) => {
     const li = document.createElement('li');
     li.dataset.tier = tierOf(r);
-    li.style.setProperty('--i', i);
-    const parts = [['slot-tier', `${tierName(r)} · ${r.pts}`], ['slot-name', r.ok ? r.name : '-'], ['slot-q', prompts[i].text]];
-    li.append(...parts.map(([cls, text]) => Object.assign(document.createElement('span'), { className: cls, textContent: text })));
+    const span = (cls, text) => Object.assign(document.createElement('span'), { className: cls, textContent: text });
+    const score = span('slot-score', '');
+    score.append(span('slot-tier', tierName(r)), span('slot-pts', `${r.pts} pts`));
+    li.append(span('slot-name', r.ok ? r.name : 'No answer'), score, span('slot-q', prompts[i].text));
     return li;
   }));
   countUp($('total'), total, 300);

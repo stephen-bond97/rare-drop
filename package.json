@@ -1,0 +1,9 @@
+{
+  "name": "rare-drop",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "npx --yes serve .",
+    "test": "node --test"
+  }
+}

@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rare Drop: daily gaming trivia</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Rare Drop <span id="day"></span></h1>
+      <p class="tagline">Give a right answer nobody else thought of.</p>
+    </header>
+
+    <section id="intro" hidden>
+      <p id="rules"></p>
+      <button id="start" type="button">Start today's run</button>
+    </section>
+
+    <section id="play" hidden>
+      <div class="row spread">
+        <p id="progress" class="muted"></p>
+        <p id="timer" aria-label="Seconds left"></p>
+      </div>
+      <form id="form" autocomplete="off">
+        <label for="guess" id="question"></label>
+        <div class="row">
+          <input id="guess" type="text" maxlength="80" required autocapitalize="off" spellcheck="false">
+          <button type="submit">Lock in</button>
+        </div>
+        <p id="nope" class="nope" aria-live="assertive"></p>
+      </form>
+    </section>
+
+    <section id="feedback" aria-live="polite" hidden>
+      <p id="verdict"></p>
+      <p id="corrected" class="muted"></p>
+      <p id="fact" class="fact"></p>
+      <p id="rare" class="muted"></p>
+      <button id="next" type="button">Next</button>
+    </section>
+
+    <section id="summary" hidden>
+      <h2>Today's loot</h2>
+      <ol id="results"></ol>
+      <p id="total"></p>
+      <pre id="share"></pre>
+      <button id="copy" type="button">Copy result</button>
+      <p class="muted">New prompts every day at midnight UTC.</p>
+    </section>
+
+    <p id="error" role="alert" hidden></p>
+  </main>
+</body>
+</html>

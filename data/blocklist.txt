@@ -1,0 +1,10 @@
+# Prompts to leave out of the schedule. One per line: the exact prompt text, or a /regex/ (case-insensitive).
+# Then run: node scripts/generate.mjs
+#
+# Examples:
+# Name a game developed by King
+# /ship personification/
+
+# Three Smash Bros. character prompts play the same; keep Ultimate only.
+Name a character from Super Smash Bros. for Nintendo 3DS and Wii U
+Name a character from Super Smash Bros. Brawl
